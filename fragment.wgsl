@@ -1,5 +1,3 @@
-// Fragment stage. Uses Frame, Object, VSOut, `frame` and `obj` from vertex.wgsl.
-
 // Per-pixel Blinn-Phong lighting (ambient + diffuse + specular).
 @fragment
 fn fsLit(in : VSOut, @builtin(front_facing) front : bool) -> @location(0) vec4f {

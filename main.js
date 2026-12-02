@@ -1,5 +1,3 @@
-// Gimbal Lock Visualizer: page controls (UI) and the app that ties everything together.
-
 import {
   DEG, COLORS, NOSE, GimbalScene,
   rotationX, rotationY, rotationZ,
@@ -11,14 +9,13 @@ import { OrbitCamera } from "./camera.js";
 
 const ANGLE_NAMES = ["yaw", "pitch", "roll"];
 
-// Read a number box, clamped to [-180, 180]. Returns null if it is not a number.
+
 function readAngle(input) {
   const v = input.valueAsNumber;
   return Number.isFinite(v) ? Math.max(-180, Math.min(180, v)) : null;
 }
 
-/* ---------- UI: sliders, keyframe table, matrices, labels ---------- */
-
+// UI: sliders, keyframe table, matrices, labels 
 class UI {
   // handlers: callbacks supplied by the app below
   constructor(handlers) {
@@ -28,7 +25,7 @@ class UI {
     this.buildKeyframeRows();
     this.bind();
     this.labelPool = [];
-    this.last = {};          // last HTML written per element, to skip no-op updates
+    this.last = {};          
   }
 
   buildAngleRows() {
@@ -93,8 +90,7 @@ class UI {
     }
   }
 
-  /* ----- reading the controls ----- */
-
+  
   get method() { return this.$("method").value; }
   get duration() { return this.$("duration").valueAsNumber; }
   get time() { return this.$("time").valueAsNumber; }
@@ -119,7 +115,6 @@ class UI {
     });
   }
 
-  /* ----- writing to the page ----- */
 
   setTime(t) {
     this.$("time").value = t;
@@ -179,7 +174,6 @@ class UI {
     }[lockState];
   }
 
-  // Project world-space label anchors to CSS pixels.
   drawLabels(labels, viewProj, width, height) {
     const layer = this.$("labels");
     while (this.labelPool.length < labels.length) {
@@ -218,7 +212,7 @@ class UI {
   }
 }
 
-/* ---------- App ---------- */
+
 
 async function main() {
   const canvas = document.getElementById("gpu-canvas");

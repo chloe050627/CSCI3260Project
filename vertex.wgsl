@@ -1,6 +1,3 @@
-// Vertex stage. This file is loaded first and joined with fragment.wgsl into
-// a single shader module, so the structs and bindings below are shared.
-
 struct Frame {
   viewProj : mat4x4f,
   eye      : vec4f,
@@ -31,7 +28,6 @@ fn vs(@location(0) position : vec3f,
   let world = obj.model * vec4f(position, 1.0);
   out.clip = frame.viewProj * world;
   out.world = world.xyz;
-  // Model matrices are rigid (rotation + translation), so no inverse-transpose.
   out.normal = (obj.model * vec4f(normal, 0.0)).xyz;
   out.color = mix(color, obj.tint.rgb, obj.mixes.x);
   return out;

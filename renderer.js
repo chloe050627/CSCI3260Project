@@ -1,5 +1,3 @@
-// Raw WebGPU: device setup, pipelines, buffers and the render pass.
-
 import { FLOATS_PER_VERTEX } from "./geometry.js";
 import { identity } from "./gimbal.js";
 
@@ -16,7 +14,6 @@ async function loadText(url) {
 }
 
 export class Renderer {
-  // Asynchronous factory. Throws a readable Error if WebGPU is unavailable.
   static async create(canvas, onLost) {
     if (!navigator.gpu) {
       throw new Error("WebGPU is not available. Please use a recent Google Chrome.");
@@ -30,7 +27,7 @@ export class Renderer {
     device.lost.then((info) => onLost(`GPU device lost: ${info.message}. Reload the page.`));
     device.addEventListener("uncapturederror", (e) => console.error(e.error.message));
 
-    // The two shader files share structs and bindings, so they become one module.
+    
     const [vertexCode, fragmentCode] = await Promise.all([
       loadText("vertex.wgsl"),
       loadText("fragment.wgsl"),
@@ -140,7 +137,7 @@ export class Renderer {
     mesh.count = length / FLOATS_PER_VERTEX;
   }
 
-  // Match the drawing buffer to the on-screen size (sharp on HiDPI).
+  // Match the drawing buffer to the on-screen size
   resize() {
     const max = this.device.limits.maxTextureDimension2D;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -164,9 +161,8 @@ export class Renderer {
     this.targets = { color: makeTexture(this.format), depth: makeTexture("depth24plus") };
   }
 
-  // Draw one frame.
   // items: [{ mesh, pipeline, model, tint: [r, g, b], tintMix, glow, alpha }]
-  // Opaque items must come before transparent ones.
+  // Opaque items come before transparent ones.
   render(frame, items) {
     this.frameData.set(frame.viewProj, 0);
     this.frameData.set([...frame.eye, 1], 16);

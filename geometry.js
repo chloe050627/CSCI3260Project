@@ -1,11 +1,7 @@
 // Mesh generation for the gimbal lock scene.
-//
-// Every mesh is a flat Float32Array of vertices. Each vertex is
-// position (3 floats) + normal (3 floats) + color (3 floats).
+// Each vertex is position (3 floats) + normal (3 floats) + color (3 floats).
 
 export const FLOATS_PER_VERTEX = 9;
-
-/* ---------- Small 3D vector helpers (plain [x, y, z] arrays) ---------- */
 
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -18,7 +14,7 @@ export const cross = (a, b) => [
 ];
 export const normalize = (a) => scale(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
 
-/* ---------- Primitive builders (push vertices into an array) ---------- */
+// Primitive builders (push vertices into an array) 
 
 function pushVertex(out, position, normal, color) {
   out.push(...position, ...normal, ...color);
@@ -138,20 +134,18 @@ function toMesh(builder, ...args) {
   return new Float32Array(out);
 }
 
-/* ---------- Meshes used by the scene ---------- */
-
+// Meshes used by the scene 
 // Toy airplane: nose along +Z, up along +Y, left wing along +X.
 export function airplaneMesh() {
   const out = [];
   const body = [0.86, 0.88, 0.93];
-  const wing = [0.95, 0.62, 0.18];
-  const dark = [0.16, 0.2, 0.32];
-  const tail = [0.86, 0.25, 0.3];
+  const wing = [0.5, 0.6, 0.75];
+  const dark = [0.36, 0.5, 0.72];
+  const tail = [0.26, 0.45, 0.7];
 
   frustum(out, [0, 0, -0.75], [0, 0, 0.75], 0.2, 0.2, body);        // fuselage
   frustum(out, [0, 0, 0.75], [0, 0, 1.3], 0.2, 0, tail);            // nose cone
   frustum(out, [0, 0, -1.2], [0, 0, -0.75], 0.07, 0.2, body);       // rear cone
-  frustum(out, [0, 0.13, 0.35], [0, 0.13, 0.76], 0.12, 0.04, dark); // cockpit
 
   for (const s of [-1, 1]) {
     // main wing
