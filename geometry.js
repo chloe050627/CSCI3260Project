@@ -138,6 +138,7 @@ function toMesh(builder, ...args) {
 // Toy airplane: nose along +Z, up along +Y, left wing along +X.
 export function airplaneMesh() {
   const out = [];
+  // color
   const body = [0.86, 0.88, 0.93];
   const wing = [0.5, 0.6, 0.75];
   const dark = [0.36, 0.5, 0.72];
