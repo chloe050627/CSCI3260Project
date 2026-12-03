@@ -1,4 +1,4 @@
-// Gimbal lock logic: rotation math, Euler vs quaternion interpolation,
+// Gimbal lock logic: rotation math, Euler-angle interpolation,
 // and the scene (airplane + three gimbal rings) that gets drawn.
 //
 // Conventions: 4x4 matrices are column-major Float32Array(16) (same layout as
@@ -99,110 +99,15 @@ export function gimbalFrames(e) {
 
 export const eulerToMatrix = (e) => gimbalFrames(e).inner;
 
-// Inverse of eulerToMatrix. Pitch is returned in [-90, 90] degrees.
-// At gimbal lock only (yaw -/+ roll) is defined, so roll is set to 0.
-export function matrixToEuler(m) {
-  const sinPitch = Math.max(-1, Math.min(1, -m[9]));
-  const cosPitch = Math.hypot(m[1], m[5]);
-  const pitch = Math.atan2(sinPitch, cosPitch);
-
-  if (cosPitch > 1e-5) {
-    return [Math.atan2(m[8], m[10]), pitch, Math.atan2(m[1], m[5])];
-  }
-  return [Math.atan2(-m[2], m[0]), pitch, 0];
-}
-
-/* ---------- Quaternions [w, x, y, z] ---------- */
-
-const axisAngle = (axis, t) => {
-  const s = Math.sin(t / 2);
-  return [Math.cos(t / 2), axis[0] * s, axis[1] * s, axis[2] * s];
-};
-
-const quatMultiply = (a, b) => [
-  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
-  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
-  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
-  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
-];
-
-// q = qYaw * qPitch * qRoll, the same order as the matrix product.
-export const eulerToQuat = (e) => quatMultiply(
-  quatMultiply(axisAngle([0, 1, 0], e[0]), axisAngle([1, 0, 0], e[1])),
-  axisAngle([0, 0, 1], e[2]));
-
-const quatDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
-
-// Spherical linear interpolation along the shortest arc.
-export function slerp(a, b, t) {
-  let d = quatDot(a, b);
-  if (d < 0) {            // q and -q are the same rotation
-    b = b.map((v) => -v);
-    d = -d;
-  }
-
-  let wa = 1 - t, wb = t; // fallback for tiny angles
-  if (d < 0.9995) {
-    const omega = Math.acos(d);
-    const s = Math.sin(omega);
-    wa = Math.sin((1 - t) * omega) / s;
-    wb = Math.sin(t * omega) / s;
-  }
-
-  const q = a.map((v, i) => wa * v + wb * b[i]);
-  const len = Math.hypot(...q);
-  return q.map((v) => v / len);
-}
-
-export function quatToMatrix([w, x, y, z]) {
-  return new Float32Array([
-    1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 0,
-    2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 0,
-    2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y), 0,
-    0, 0, 0, 1,
-  ]);
-}
-
-// Rotation angle (radians) needed to get from orientation a to orientation b.
-const quatAngle = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(quatDot(a, b))));
-
 /* ---------- Keyframe interpolation ---------- */
 
-// Linear interpolation of each Euler angle on its own.
+// Linear interpolation (LERP) of each Euler angle on its own.
 const lerpEuler = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-// Orientation at parameter t for either method ("euler" or "quat").
-// Angles are in radians.
-export function sampleOrientation(method, a, b, t) {
-  if (method === "euler") {
-    const angles = lerpEuler(a, b, t);
-    return { angles, matrix: eulerToMatrix(angles) };
-  }
-
-  const quat = slerp(eulerToQuat(a), eulerToQuat(b), t);
-  const matrix = quatToMatrix(quat);
-  // Use the exact keyframe angles at the ends: one orientation can be
-  // written with several Euler triples.
-  const angles = t <= 0 ? [...a] : t >= 1 ? [...b] : matrixToEuler(matrix);
-  return { angles, matrix };
-}
-
-// Nose-tip path and total rotation travelled for one method.
-export function measurePath(method, a, b, point, steps = 200) {
-  const points = [];
-  let travelled = 0;
-  let previous = null;
-
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const quat = method === "euler"
-      ? eulerToQuat(lerpEuler(a, b, t))
-      : slerp(eulerToQuat(a), eulerToQuat(b), t);
-    if (previous) travelled += quatAngle(previous, quat);
-    previous = quat;
-    points.push(transformPoint(quatToMatrix(quat), point));
-  }
-  return { points, travelled };
+// Orientation at parameter t between keyframes a and b. Angles are in radians.
+export function sampleOrientation(a, b, t) {
+  const angles = lerpEuler(a, b, t);
+  return { angles, matrix: eulerToMatrix(angles) };
 }
 
 /* ---------- Scene ---------- */
@@ -212,12 +117,7 @@ export const COLORS = {
   pitch: [0.97, 0.44, 0.44],
   roll: [0.38, 0.65, 0.98],
   lost: [0.94, 0.55, 0.99],
-  lerp: [0.98, 0.57, 0.24],
-  slerp: [0.13, 0.83, 0.93],
 };
-
-// Nose tip in airplane coordinates.
-export const NOSE = [0, 0, 1.32];
 
 export class GimbalScene {
   constructor(renderer) {
@@ -245,7 +145,7 @@ export class GimbalScene {
   }
 
   // Turn the current state into a list of draw items and 3D text labels.
-  // state = { angles (radians), show: {...}, ghost: { matrix, color } | null }
+  // state = { angles (radians), show: {...} }
   build(state) {
     const m = this.meshes;
     const frames = gimbalFrames(state.angles);
@@ -302,13 +202,6 @@ export class GimbalScene {
           at: transformPoint(frames.outer, [0, 0, -3.65]),
         });
       }
-    }
-
-    // Transparent objects go last so they blend over the opaque ones.
-    if (state.ghost) {
-      draw(m.plane, state.ghost.matrix, {
-        pipeline: "ghost", alpha: 0.35, tint: state.ghost.color, tintMix: 0.85,
-      });
     }
 
     return { items, labels };

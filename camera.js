@@ -1,7 +1,7 @@
-// Orbit camera (spherical coordinates around a target point).
-//   Left drag = orbit, right/middle/Shift drag = pan, wheel = zoom.
-//   Touch: one finger orbits, two fingers pinch-zoom and pan.
-
+/* Orbit camera
+  Left drag = orbit, right/middle/Shift drag = pan, wheel = zoom.
+  Touch: one finger orbits, two fingers pinch-zoom and pan.
+*/
 import { add, sub, scale, cross, normalize } from "./geometry.js";
 import { DEG, multiply, lookAt, perspective } from "./gimbal.js";
 

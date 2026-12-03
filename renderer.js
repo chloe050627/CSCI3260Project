@@ -27,7 +27,6 @@ export class Renderer {
     device.lost.then((info) => onLost(`GPU device lost: ${info.message}. Reload the page.`));
     device.addEventListener("uncapturederror", (e) => console.error(e.error.message));
 
-    
     const [vertexCode, fragmentCode] = await Promise.all([
       loadText("vertex.wgsl"),
       loadText("fragment.wgsl"),
@@ -41,7 +40,7 @@ export class Renderer {
     this.context = canvas.getContext("webgpu");
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.context.configure({ device, format: this.format, alphaMode: "opaque" });
-    this.targets = null;       // MSAA color + depth, recreated on resize
+    this.targets = null;       
     this.createPipelines(shaderCode);
     this.createUniforms();
   }
@@ -63,40 +62,32 @@ export class Renderer {
       bindGroupLayouts: [this.frameLayout, this.objectLayout],
     });
 
-    // position, normal and color: three float32x3 attributes per vertex
     const vertexBuffers = [{
       arrayStride: FLOATS_PER_VERTEX * 4,
       attributes: [0, 1, 2].map((i) =>
         ({ shaderLocation: i, offset: i * 12, format: "float32x3" })),
     }];
 
-    const alphaBlend = {
-      color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-      alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-    };
-
-    const makePipeline = (entryPoint, topology, transparent) => device.createRenderPipeline({
+    const makePipeline = (entryPoint, topology) => device.createRenderPipeline({
       layout,
       vertex: { module, entryPoint: "vs", buffers: vertexBuffers },
       fragment: {
         module,
         entryPoint,
-        targets: [{ format: this.format, blend: transparent ? alphaBlend : undefined }],
+        targets: [{ format: this.format }],
       },
       primitive: { topology, cullMode: "none" },
-      // Transparent objects test depth but do not write it.
       depthStencil: {
         format: "depth24plus",
-        depthWriteEnabled: !transparent,
+        depthWriteEnabled: true,
         depthCompare: "less",
       },
       multisample: { count: SAMPLES },
     });
 
     this.pipelines = {
-      solid: makePipeline("fsLit", "triangle-list", false),
-      lines: makePipeline("fsFlat", "line-list", false),
-      ghost: makePipeline("fsLit", "triangle-list", true),
+      solid: makePipeline("fsLit", "triangle-list"),
+      lines: makePipeline("fsFlat", "line-list"),
     };
   }
 
@@ -120,7 +111,6 @@ export class Renderer {
     });
   }
 
-  // Upload a static mesh, or allocate a dynamic one with spare capacity.
   createMesh(data, capacityFloats = data.length) {
     const buffer = this.device.createBuffer({
       size: Math.max(4, capacityFloats) * 4,
@@ -137,7 +127,6 @@ export class Renderer {
     mesh.count = length / FLOATS_PER_VERTEX;
   }
 
-  // Match the drawing buffer to the on-screen size
   resize() {
     const max = this.device.limits.maxTextureDimension2D;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -161,8 +150,8 @@ export class Renderer {
     this.targets = { color: makeTexture(this.format), depth: makeTexture("depth24plus") };
   }
 
+  // Draw one frame.
   // items: [{ mesh, pipeline, model, tint: [r, g, b], tintMix, glow, alpha }]
-  // Opaque items come before transparent ones.
   render(frame, items) {
     this.frameData.set(frame.viewProj, 0);
     this.frameData.set([...frame.eye, 1], 16);

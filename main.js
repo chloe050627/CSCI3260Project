@@ -1,8 +1,7 @@
 import {
-  DEG, COLORS, NOSE, GimbalScene,
+  DEG, GimbalScene,
   rotationX, rotationY, rotationZ,
-  eulerToMatrix, eulerToQuat, slerp,
-  sampleOrientation, measurePath,
+  eulerToMatrix, sampleOrientation,
 } from "./gimbal.js";
 import { Renderer } from "./renderer.js";
 import { OrbitCamera } from "./camera.js";
@@ -80,7 +79,6 @@ class UI {
 
     on("reset-angles", "click", () => h.reset());
     on("animate", "click", () => h.animate());
-    on("method", "change", () => h.scrub(this.time));
     on("time", "input", () => h.scrub(this.time));
     on("duration", "input", () => {
       this.$("duration-out").textContent = `${this.duration} s`;
@@ -91,7 +89,6 @@ class UI {
   }
 
   
-  get method() { return this.$("method").value; }
   get duration() { return this.$("duration").valueAsNumber; }
   get time() { return this.$("time").valueAsNumber; }
 
@@ -159,9 +156,7 @@ class UI {
     this.matrixHTML("m-pitch", rotationX(r[1]));
     this.matrixHTML("m-roll", rotationZ(r[2]));
     this.matrixHTML("m-total", orientation);
-    this.$("quat").textContent =
-      `Quaternion (w, x, y, z) = (${quat.map((v) => v.toFixed(3)).join(", ")})`;
-
+    
     // |cos pitch| is 0 at gimbal lock. Thresholds: about 1 and 15 degrees.
     const lock = Math.abs(Math.cos(r[1]));
     const lockState = lock < 0.0175 ? "locked" : lock < 0.26 ? "near" : "ok";
@@ -219,8 +214,6 @@ async function main() {
 
   const state = {
     degrees: [30, 25, 0],   // [yaw, pitch, roll]
-    quatMatrix: null,       // set while showing a SLERP orientation
-    quat: null,
     keyframeTime: null,     // non-null while the A -> B tool is in use
     activity: null,         // running animation: { type, start, ... }
   };
@@ -240,9 +233,6 @@ async function main() {
 
   const toRadians = (degrees) => degrees.map((d) => d * DEG);
 
-  // Orientation currently shown: from SLERP if active, else from the Euler angles.
-  const orientation = () => state.quatMatrix || eulerToMatrix(toRadians(state.degrees));
-
   function stopActivity() {
     state.activity = null;
     ui.setAnimating(false);
@@ -251,30 +241,16 @@ async function main() {
   // Leave interpolation mode when the user edits the angles directly.
   function manualMode() {
     stopActivity();
-    state.quatMatrix = state.quat = state.keyframeTime = null;
+    state.keyframeTime = null;
   }
 
   // Show the A -> B interpolation at parameter t.
   function showInterpolation(t) {
     const a = toRadians(ui.keyframe(0));
     const b = toRadians(ui.keyframe(1));
-    const result = sampleOrientation(ui.method, a, b, t);
-    const useQuat = ui.method === "quat";
-
-    state.degrees = result.angles.map((v) => v / DEG);
-    state.quatMatrix = useQuat ? result.matrix : null;
-    state.quat = useQuat ? slerp(eulerToQuat(a), eulerToQuat(b), t) : null;
+    state.degrees = sampleOrientation(a, b, t).angles.map((v) => v / DEG);
     state.keyframeTime = t;
     ui.setTime(t);
-    requestRender();
-  }
-
-  function refreshPaths() {
-    const a = toRadians(ui.keyframe(0));
-    const b = toRadians(ui.keyframe(1));
-    const lerp = measurePath("euler", a, b, NOSE);
-    const slerpPath = measurePath("quat", a, b, NOSE);
-    ui.setPathStats(lerp.travelled, slerpPath.travelled);
     requestRender();
   }
 
@@ -305,27 +281,16 @@ async function main() {
 
     const aspect = canvas.width / canvas.height;
     const view = camera.matrices(aspect);
-    const shown = orientation();
+    const shown = eulerToMatrix(toRadians(state.degrees));
 
-    // In SLERP mode a ghost plane always shows Euler LERP at the same t.
-    let ghost = null;
-    if (ui.method === "quat" && state.keyframeTime !== null) {
-      ghost = {
-        matrix: sampleOrientation("euler", toRadians(ui.keyframe(0)),
-          toRadians(ui.keyframe(1)), state.keyframeTime).matrix,
-        color: COLORS.lerp,
-      };
-    }
-
-    // Gimbal rings always follow the displayed Euler angles.
+    // Gimbal rings and airplane follow the displayed Euler angles.
     const { items, labels } = scene.build({
       angles: toRadians(state.degrees),
       show: ui.show,
-      ghost,
     });
     renderer.render(view, items);
 
-    ui.update(state.degrees, shown, state.quat || eulerToQuat(toRadians(state.degrees)));
+    ui.update(state.degrees, shown);
     ui.drawLabels(labels, view.viewProj, canvas.clientWidth, canvas.clientHeight);
 
     if (state.activity) requestRender();         // keep animating
@@ -353,12 +318,10 @@ async function main() {
 
     keyframes() {
       if (state.activity?.type === "keyframes") stopActivity();
-      refreshPaths();
       if (state.keyframeTime !== null) showInterpolation(state.keyframeTime);
     },
 
     capture(k) {
-      // Under SLERP, state.degrees already holds the extracted Euler angles.
       ui.setKeyframe(k, state.degrees);
       handlers.keyframes();
     },
