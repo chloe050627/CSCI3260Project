@@ -208,7 +208,7 @@ class UI {
 }
 
 
-
+// App
 async function main() {
   const canvas = document.getElementById("gpu-canvas");
 
@@ -359,7 +359,7 @@ async function main() {
 
   camera = new OrbitCamera(canvas, requestRender);
   new ResizeObserver(requestRender).observe(canvas);
-  refreshPaths();
+  requestRender();
 }
 
 main();

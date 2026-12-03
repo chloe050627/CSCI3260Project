@@ -1,15 +1,3 @@
-// Gimbal lock logic: rotation math, Euler-angle interpolation,
-// and the scene (airplane + three gimbal rings) that gets drawn.
-//
-// Conventions: 4x4 matrices are column-major Float32Array(16) (same layout as
-// WGSL), column vectors, right-handed world, angles in radians. Element
-// (row r, column c) is stored at index c * 4 + r.
-//
-// Euler order is Y (yaw) - X (pitch) - Z (roll):
-//   outer  ring (yaw)   : XY plane, turns about Y
-//   middle ring (pitch) : XZ plane, turns about X
-//   inner  ring (roll)  : YZ plane, turns about Z
-
 import {
   add, sub, scale, dot, cross, normalize,
   airplaneMesh, gimbalMesh, standMesh, worldAxesMesh, gridMesh,
@@ -18,7 +6,6 @@ import {
 
 export const DEG = Math.PI / 180;
 
-/* ---------- 4x4 matrices ---------- */
 
 export function identity() {
   const m = new Float32Array(16);
@@ -87,8 +74,7 @@ export function perspective(fovY, aspect, near, far) {
   return m;
 }
 
-/* ---------- Euler angles ---------- */
-
+//Euler angles 
 // The three nested gimbal frames. e = [yaw, pitch, roll] in radians.
 export function gimbalFrames(e) {
   const outer = rotationY(e[0]);                    // yaw only
@@ -99,7 +85,7 @@ export function gimbalFrames(e) {
 
 export const eulerToMatrix = (e) => gimbalFrames(e).inner;
 
-/* ---------- Keyframe interpolation ---------- */
+// Keyframe interpolation 
 
 // Linear interpolation (LERP) of each Euler angle on its own.
 const lerpEuler = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -110,7 +96,7 @@ export function sampleOrientation(a, b, t) {
   return { angles, matrix: eulerToMatrix(angles) };
 }
 
-/* ---------- Scene ---------- */
+// Scene 
 
 export const COLORS = {
   yaw: [0.29, 0.87, 0.5],
